@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Implement — Practical</title>
+    <style>
+        :root{--bg:#f7f9fc;--card:#ffffff;--accent:#0066cc;--muted:#6b7280}
+        html,body{height:100%}
+        body{
+            margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;
+            background:linear-gradient(180deg,var(--bg),#eef4fb);color:#111;
+            display:flex;align-items:center;justify-content:center;padding:2rem;
+        }
+        .card{
+            width:100%;max-width:820px;background:var(--card);border-radius:12px;
+            box-shadow:0 6px 24px rgba(25,40,60,0.08);overflow:hidden;
+        }
+        header{padding:1.25rem 1.5rem;border-bottom:1px solid #f0f3f6}
+        header h1{margin:0;font-size:1.125rem}
+        .grid{display:grid;grid-template-columns:1fr 320px;gap:1rem;padding:1.25rem;}
+        @media (max-width:760px){.grid{grid-template-columns:1fr;}.aside{order:2}}
+        form{display:flex;flex-direction:column;gap:0.75rem}
+        label{font-size:.875rem;color:var(--muted)}
+        input[type="text"],input[type="email"],textarea,select{
+            padding:.6rem .75rem;border:1px solid #e6eef8;border-radius:8px;font-size:1rem;
+            background:#fff;outline:none;transition:box-shadow .12s,border-color .12s;
+        }
+        input:focus,textarea:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(0,102,204,0.08)}
+        textarea{min-height:120px;resize:vertical}
+        .row{display:flex;gap:.75rem}
+        .btn{
+            display:inline-flex;align-items:center;gap:.5rem;padding:.6rem .85rem;border-radius:8px;
+            background:var(--accent);color:#fff;border:0;cursor:pointer;font-weight:600;
+        }
+        .btn[aria-busy="true"]{opacity:.7;pointer-events:none}
+        .note{font-size:.875rem;color:var(--muted)}
+        .aside{padding:1rem;border-left:1px solid #f0f3f6}
+        .result{padding:.75rem;border-radius:8px;background:#f6fbff;border:1px solid #e6f0ff}
+        .errors{color:#b91c1c;font-size:.9rem}
+        .success{color:#065f46}
+        footer{padding:0.75rem 1.5rem;border-top:1px solid #f0f3f6;text-align:right;font-size:.875rem;color:var(--muted)}
+    </style>
+</head>
+<body>
+    <div class="card" role="application" aria-labelledby="app-title">
+        <header>
+            <h1 id="app-title">Implement — Bug-free demo</h1>
+        </header>
+
+        <div class="grid">
+            <main>
+                <form id="demoForm" novalidate>
+                    <div>
+                        <label for="name">Full name</label>
+                        <input id="name" name="name" type="text" autocomplete="name" required placeholder="Jane Doe" />
+                        <div class="errors" id="err-name" aria-live="polite"></div>
+                    </div>
+
+                    <div>
+                        <label for="email">Email</label>
+                        <input id="email" name="email" type="email" autocomplete="email" required placeholder="name@example.com" />
+                        <div class="errors" id="err-email" aria-live="polite"></div>
+                    </div>
+
+                    <div>
+                        <label for="topic">Topic</label>
+                        <select id="topic" name="topic" required>
+                            <option value="">Choose a topic</option>
+                            <option>HTML / CSS</option>
+                            <option>JavaScript</option>
+                            <option>Accessibility</option>
+                        </select>
+                        <div class="errors" id="err-topic" aria-live="polite"></div>
+                    </div>
+
+                    <div>
+                        <label for="message">Message</label>
+                        <textarea id="message" name="message" required placeholder="Write a short description..."></textarea>
+                        <div class="errors" id="err-message" aria-live="polite"></div>
+                    </div>
+
+                    <div class="row" style="margin-top:.5rem">
+                        <button type="submit" class="btn" id="submitBtn">Send</button>
+                        <button type="button" id="resetBtn" style="background:#f3f4f6;color:#111;border:1px solid #e5e7eb;padding:.55rem .85rem;border-radius:8px">Reset</button>
+                    </div>
+
+                    <p class="note" aria-hidden="false">All fields required. This demo validates client-side and shows a safe preview — nothing is sent.</p>
+                </form>
+            </main>
+
+            <aside class="aside" aria-labelledby="previewTitle">
+                <h2 id="previewTitle" style="margin:0 0 .5rem 0;font-size:.95rem">Preview & status</h2>
+                <div class="result" id="preview">
+                    <strong>Preview will appear here after a successful submit.</strong>
+                </div>
+                <div style="height:1rem"></div>
+                <div id="status" aria-live="polite"></div>
+            </aside>
+        </div>
+
+        <footer>Local demo • No network calls</footer>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+            const form = document.getElementById('demoForm');
+            const submitBtn = document.getElementById('submitBtn');
+            const resetBtn = document.getElementById('resetBtn');
+            const preview = document.getElementById('preview');
+            const status = document.getElementById('status');
+
+            const fields = {
+                name: document.getElementById('name'),
+                email: document.getElementById('email'),
+                topic: document.getElementById('topic'),
+                message: document.getElementById('message')
+            };
+
+            const errs = {
+                name: document.getElementById('err-name'),
+                email: document.getElementById('err-email'),
+                topic: document.getElementById('err-topic'),
+                message: document.getElementById('err-message')
+            };
+
+            function clearErrors() {
+                Object.values(errs).forEach(e => e.textContent = '');
+            }
+
+            function validate() {
+                clearErrors();
+                let ok = true;
+
+                if (!fields.name.value.trim()) {
+                    errs.name.textContent = 'Please enter your name.';
+                    ok = false;
+                }
+
+                const email = fields.email.value.trim();
+                // simple but safe email check
+                if (!email) {
+                    errs.email.textContent = 'Please enter your email.';
+                    ok = false;
+                } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                    errs.email.textContent = 'Please enter a valid email address.';
+                    ok = false;
+                }
+
+                if (!fields.topic.value) {
+                    errs.topic.textContent = 'Please choose a topic.';
+                    ok = false;
+                }
+
+                if (!fields.message.value.trim()) {
+                    errs.message.textContent = 'Please enter a message.';
+                    ok = false;
+                } else if (fields.message.value.trim().length < 10) {
+                    errs.message.textContent = 'Message must be at least 10 characters.';
+                    ok = false;
+                }
+
+                return ok;
+            }
+
+            function safeText(t){ // prevent HTML injection in preview
+                const d = document.createElement('div');
+                d.textContent = t;
+                return d.innerHTML;
+            }
+
+            form.addEventListener('submit', function (ev) {
+                ev.preventDefault();
+                if (!validate()) {
+                    status.innerHTML = '<span class="errors">Fix the errors above.</span>';
+                    return;
+                }
+
+                // simulate processing
+                submitBtn.setAttribute('aria-busy','true');
+                status.innerHTML = 'Processing...';
+
+                // small timeout to simulate async work without network
+                setTimeout(() => {
+                    submitBtn.removeAttribute('aria-busy');
+                    status.innerHTML = '<span class="success">Submitted successfully (local preview).</span>';
+
+                    // build safe preview
+                    const html = [
+                        '<strong>Name:</strong> ' + safeText(fields.name.value.trim()),
+                        '<br><strong>Email:</strong> ' + safeText(fields.email.value.trim()),
+                        '<br><strong>Topic:</strong> ' + safeText(fields.topic.value),
+                        '<br><strong>Message:</strong><br><div style="white-space:pre-wrap;margin-top:.5rem;padding:.5rem;background:#fff;border-radius:6px;border:1px solid #eef5ff">' + safeText(fields.message.value.trim()) + '</div>'
+                    ].join('');
+                    preview.innerHTML = html;
+
+                    // optionally store locally
+                    try {
+                        const payload = {
+                            name: fields.name.value.trim(),
+                            email: fields.email.value.trim(),
+                            topic: fields.topic.value,
+                            message: fields.message.value.trim(),
+                            ts: new Date().toISOString()
+                        };
+                        localStorage.setItem('implement_demo_last', JSON.stringify(payload));
+                    } catch (e) {
+                        // ignore storage errors
+                    }
+                }, 500);
+            });
+
+            resetBtn.addEventListener('click', function () {
+                form.reset();
+                clearErrors();
+                preview.innerHTML = '<strong>Preview will appear here after a successful submit.</strong>';
+                status.textContent = '';
+            });
+
+            // populate from last saved if available
+            document.addEventListener('DOMContentLoaded', function () {
+                try {
+                    const saved = localStorage.getItem('implement_demo_last');
+                    if (saved) {
+                        const data = JSON.parse(saved);
+                        if (data && typeof data === 'object') {
+                            if (data.name) fields.name.value = data.name;
+                            if (data.email) fields.email.value = data.email;
+                            if (data.topic) fields.topic.value = data.topic;
+                            if (data.message) fields.message.value = data.message;
+                            preview.innerHTML = '<em>Loaded last saved draft.</em>';
+                        }
+                    }
+                } catch (e) {
+                    // ignore
+                }
+            });
+        }());
+    </script>
+</body>
+</html>
